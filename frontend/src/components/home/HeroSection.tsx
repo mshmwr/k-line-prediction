@@ -1,4 +1,5 @@
 import PageHero from '../shared/PageHero'
+import { publicUrl } from '../../utils/dataPaths'
 
 export default function HeroSection() {
   return (
@@ -16,9 +17,9 @@ export default function HeroSection() {
           Search past ETH/USDT formations that resemble any candlestick window. Inspect what came after — for learning, not for trading signals.
         </p>
         <picture>
-          <source srcSet="/hero-shot.webp" type="image/webp" />
+          <source srcSet={publicUrl('hero-shot.webp')} type="image/webp" />
           <img
-            src="/hero-shot.png"
+            src={publicUrl('hero-shot.png')}
             alt="Screenshot of the K-Line Prediction app showing a similarity match result for an ETH/USDT 1H window"
             width={1280}
             height={720}
@@ -31,7 +32,7 @@ export default function HeroSection() {
         </picture>
         <div className="flex gap-[14px]">
           <a
-            href="/app?sample=ethusdt"
+            href={publicUrl('app?sample=ethusdt')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block bg-[#2A2520] text-[#F4EFE5] rounded-[6px] px-[26px] py-[12px] text-[13px] font-bold tracking-[1px]"

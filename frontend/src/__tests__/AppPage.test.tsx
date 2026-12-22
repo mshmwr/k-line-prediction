@@ -1,7 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi, beforeEach } from 'vitest'
-import axios from 'axios'
 import AppPage from '../AppPage'
 
 const OFFICIAL_CSV = Array.from({ length: 24 }, (_, i) =>
@@ -10,19 +9,37 @@ const OFFICIAL_CSV = Array.from({ length: 24 }, (_, i) =>
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn((url: string) => {
-    if (url.includes('/api/history/range-info')) {
+    if (url.includes('data/history-info.json')) {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ earliest: '2017-08-17 04:00', latest: '2026-05-02 23:00', count: 74566 }),
+        json: () => Promise.resolve({
+          '1H': { filename: 'Binance_ETHUSDT_1h.csv', earliest: '2017-08-17 04:00', latest: '2026-05-02 23:00', bar_count: 74566 },
+          '1D': { filename: 'Binance_ETHUSDT_d.csv', earliest: '2017-08-17 00:00', latest: '2026-05-02 00:00', bar_count: 3100 },
+        }),
       })
     }
     return Promise.reject(new Error(`Unmocked fetch: ${url}`))
   }))
 })
 
-vi.mock('axios', () => ({
-  default: {
-    post: vi.fn().mockResolvedValue({
+// The predictor runs in the browser now (lib/predictor.ts). `post` stands in for
+// it: each call is recorded as (operation, {ohlc_data, timeframe}) and returns
+// `{ data }`, the same shape the old axios.post mocks used.
+const { post } = vi.hoisted(() => ({ post: vi.fn() }))
+
+vi.mock('../lib/historyData', () => ({
+  loadHistory: () => Promise.resolve({ h1: [], d1: [] }),
+  loadPredictorParams: () => Promise.resolve({ maTrendWindowDays: 180, maTrendPearsonThreshold: 0.4 }),
+}))
+
+vi.mock('../lib/predictor', () => ({
+  predictLocally: (ohlc_data: unknown, timeframe: string) =>
+    post('predictLocally', { ohlc_data, timeframe }).then((r: { data: unknown }) => r.data),
+  computeQueryMa99: (ohlc_data: unknown, timeframe: string) =>
+    post('computeQueryMa99', { ohlc_data, timeframe }).then((r: { data: unknown }) => r.data),
+}))
+
+post.mockResolvedValue({
       data: {
         matches: [
           {
@@ -46,9 +63,7 @@ vi.mock('axios', () => ({
           mean_correlation: 0.95,
         },
       },
-    }),
-  },
-}))
+})
 
 function mockFileReader(content: string) {
   const mock: {
@@ -130,7 +145,7 @@ test('screenshot ocr controls are removed from the app shell', async () => {
 })
 
 test('second prediction with unchanged inputs preserves unchecked matches', async () => {
-  vi.mocked(axios.post)
+  post
     .mockResolvedValueOnce({
       data: {
         query_ma99: [],
@@ -218,35 +233,35 @@ test('shared timeframe toggle switches the main chart to 1D view', async () => {
   expect(screen.getByTestId('chart-timeframe-1D')).toHaveClass('bg-orange-500/15')
 })
 
-test('timeframe toggle does not trigger /api/predict; predict sends current view timeframe', async () => {
+test('timeframe toggle does not run the prediction; predict uses current view timeframe', async () => {
   render(<MemoryRouter><AppPage /></MemoryRouter>)
 
   await uploadOfficialCsv()
 
-  vi.mocked(axios.post).mockClear()
+  post.mockClear()
 
-  // Toggle to 1D view — MA99 recomputes but /api/predict must not be called
+  // Toggle to 1D view — MA99 recomputes but the prediction must not run
   fireEvent.click(screen.getByTestId('chart-timeframe-1D'))
 
   await waitFor(() => {
-    expect(vi.mocked(axios.post)).toHaveBeenCalledWith(
-      expect.stringContaining('/api/merge-and-compute-ma99'),
+    expect(post).toHaveBeenCalledWith(
+      'computeQueryMa99',
       expect.objectContaining({ timeframe: '1D' }),
     )
   })
-  expect(vi.mocked(axios.post)).not.toHaveBeenCalledWith(
-    expect.stringContaining('/api/predict'),
+  expect(post).not.toHaveBeenCalledWith(
+    'predictLocally',
     expect.anything(),
   )
 
-  vi.mocked(axios.post).mockClear()
+  post.mockClear()
 
-  // Predict API uses the current view timeframe (here: 1D after the toggle above)
+  // Prediction uses the current view timeframe (here: 1D after the toggle above)
   fireEvent.click(screen.getByRole('button', { name: /start prediction/i }))
 
   await waitFor(() => {
-    expect(vi.mocked(axios.post)).toHaveBeenCalledWith(
-      expect.stringContaining('/api/predict'),
+    expect(post).toHaveBeenCalledWith(
+      'predictLocally',
       expect.objectContaining({ timeframe: '1D' }),
     )
   })

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { OHLCRow } from '../types'
 import { toUTC8Display, fromUTC8Input } from '../utils/time'
+import { DATA_FILES, fetchJson } from '../utils/dataPaths'
+import { loadHistory } from '../lib/historyData'
+import type { HistoryBar } from '../lib/predictor'
 
 interface RangeInfo {
   earliest: string
@@ -17,6 +20,20 @@ function toInputValue(dbTs: string): string {
   return dbTs.replace(' ', 'T').slice(0, 16)
 }
 
+/** 1H bars within [start, end] inclusive (UTC+0); replaces GET /api/history/bars. */
+export function selectBars(history: HistoryBar[], start: string, end: string): OHLCRow[] {
+  const startNorm = start.slice(0, 16).replace('T', ' ')
+  const endNorm = end.slice(0, 16).replace('T', ' ')
+  if (startNorm > endNorm) throw new Error('start must be before end')
+  const bars = history
+    .filter(b => startNorm <= b.date.slice(0, 16) && b.date.slice(0, 16) <= endNorm)
+    .map(b => ({ open: String(b.open), high: String(b.high), low: String(b.low), close: String(b.close), time: b.date }))
+  if (bars.length < 12) {
+    throw new Error(`Only ${bars.length} bar(s) found in range — select at least 12 hours`)
+  }
+  return bars
+}
+
 // "YYYY-MM-DDTHH:MM" → "YYYY-MM-DD HH:MM" (for display label)
 function toDisplayLabel(inputVal: string): string {
   return inputVal.replace('T', ' ')
@@ -31,9 +48,9 @@ export function HistoryRangePicker({ onLoad }: Props) {
   const [barCount, setBarCount] = useState<number | null>(null)
 
   useEffect(() => {
-    fetch('/api/history/range-info')
-      .then(r => r.json())
-      .then((data: RangeInfo) => {
+    fetchJson<{ '1H': { earliest: string; latest: string; bar_count: number } }>(DATA_FILES.historyInfo)
+      .then(info => {
+        const data: RangeInfo = { earliest: info['1H'].earliest, latest: info['1H'].latest, count: info['1H'].bar_count }
         setRangeInfo(data)
         // default to last 24 hours; compute window in UTC+0, then convert to UTC+8 for display
         const endDt = new Date(data.latest.replace(' ', 'T') + ':00Z')
@@ -54,13 +71,9 @@ export function HistoryRangePicker({ onLoad }: Props) {
     try {
       const startUtc0 = fromUTC8Input(toDisplayLabel(start))
       const endUtc0 = fromUTC8Input(toDisplayLabel(end))
-      const params = new URLSearchParams({ start: startUtc0, end: endUtc0 })
-      const res = await fetch(`/api/history/bars?${params}`)
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error((body as { detail?: string }).detail ?? `HTTP ${res.status}`)
-      }
-      const data = await res.json() as { bars: OHLCRow[]; count: number }
+      const { h1 } = await loadHistory()
+      const bars = selectBars(h1, startUtc0, endUtc0)
+      const data = { bars, count: bars.length }
       setBarCount(data.count)
       const label = `DB ${toDisplayLabel(start)} → ${toDisplayLabel(end)} (${data.count} bars)`
       await onLoad(data.bars, label)

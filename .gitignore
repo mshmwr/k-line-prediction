@@ -51,3 +51,6 @@ graphify-out/cache/
 graphify-out/.graphify_*
 graphify-out/cost.json
 graphify-out/manifest.json
+
+# Build-time copies of history_database/*.csv for the static site (copy-history-data.mjs)
+frontend/public/data/history/

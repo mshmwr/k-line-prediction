@@ -20,8 +20,8 @@ VOL_RATIO_MIN = 0.25   # K-094: reject candidate if std(pct) < VOL_RATIO_MIN * q
 VOL_RATIO_MAX = 4.0    # K-094: reject candidate if std(pct) > VOL_RATIO_MAX * query std
 
 # K-078: single-namespace param object; default preserves byte-identical behavior.
-# Replaced atomically at boot via main.py startup hook.
-from firestore_config import DEFAULT_PARAMS, ParamSnapshot  # noqa: E402
+# Scripts replace it with data_store.load_active_params() (frontend/public/data/params.json).
+from data_store import DEFAULT_PARAMS, ParamSnapshot  # noqa: E402
 params: ParamSnapshot = DEFAULT_PARAMS
 
 def z_score_normalize(series: List[float]) -> List[float]:
@@ -434,7 +434,10 @@ def find_top_matches(
             continue
         if _classify_trend_by_pearson(candidate_30d_ma) != query_direction:
             continue
-        candidate_local_ma = _aligned_ma_series(window, history[:i])
+        # Only the last MA_WINDOW-1 prefix bars affect the window-aligned MA99
+        # values, so slice instead of copying the whole history[:i] each time
+        # (identical output, O(n) instead of O(n^2) over the scan).
+        candidate_local_ma = _aligned_ma_series(window, history[max(0, i - (MA_WINDOW - 1)):i])
         candidate_local_direction = _trend_direction(candidate_local_ma)
         if query_local_direction != 0 and candidate_local_direction != 0:
             if query_local_direction != candidate_local_direction:

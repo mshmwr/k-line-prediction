@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react'
 import svgr from 'vite-plugin-svgr'
 import { resolve } from 'path'
 
+// Base path: '/' for Firebase Hosting or a custom domain; '/<repo>/' for a
+// GitHub Pages project site. deploy-site.yml sets VITE_BASE.
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   plugins: [svgr({ svgrOptions: { icon: true } }), react()],
   resolve: {
     alias: {
@@ -11,7 +14,6 @@ export default defineConfig({
     },
   },
   server: {
-    proxy: { '/api': 'http://localhost:8000' },
     fs: { allow: ['..'] },
   },
   build: {

@@ -16,6 +16,7 @@ import { computeStatsFromMatches } from './utils/statsComputation'
 import { computeStatsByDay } from './utils/statsByDay'
 import { computeWorkspace } from './utils/workspaceComputation'
 import { toUTC8Display } from './utils/time'
+import { publicUrl } from './utils/dataPaths'
 
 export default function AppPage() {
   const [copyLabel, setCopyLabel] = useState<'idle' | 'copied' | 'error'>('idle')
@@ -125,7 +126,7 @@ export default function AppPage() {
                     <div data-testid="official-input-expected-format" className="rounded border border-gray-700 bg-gray-950/70 px-2 py-2">
                       <div className="text-gray-500">Expected format</div>
                       <div className="mt-1 text-gray-200">Merged multi-file · 24 x 1H bars per file · UTC+0</div>
-                      <a href="/examples/ETHUSDT_1h_test.csv" download="ETHUSDT_1h_test.csv" className="mt-1 inline-block text-xs text-gray-400 hover:text-blue-400">Don't have a CSV? Download example →</a>
+                      <a href={publicUrl('examples/ETHUSDT_1h_test.csv')} download="ETHUSDT_1h_test.csv" className="mt-1 inline-block text-xs text-gray-400 hover:text-blue-400">Don't have a CSV? Download example →</a>
                     </div>
                     <div className="rounded border border-gray-700 bg-gray-950/70 px-2 py-2">
                       <div className="text-gray-500">Displayed timezone</div>
