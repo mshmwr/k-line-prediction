@@ -23,7 +23,7 @@ import pytest
 import predictor
 # Backend imports — fixtures dir is package-importable, predictor is importable
 from predictor import find_top_matches, MA_WINDOW
-from firestore_config import ParamSnapshot, DEFAULT_PARAMS
+from data_store import ParamSnapshot, DEFAULT_PARAMS
 from mock_data import load_csv_history, load_official_day_csv
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

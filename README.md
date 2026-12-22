@@ -120,17 +120,38 @@ The pre-commit hook regenerates `README.md` and `docs/ai-collab-protocols.md` ro
 ## Local dev
 
 ```bash
-cd frontend && npm install && npm run dev           # http://localhost:5173
-cd backend && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && uvicorn main:app --reload  # http://localhost:8000
+cd frontend && npm install && npm run dev           # http://localhost:5173 (no backend needed)
 ```
+
+The site is fully static. The App page runs the pattern search in the browser
+(`frontend/src/lib/predictor.ts`) against the history CSVs, and the Backtest page
+reads JSON files under `frontend/public/data/`.
+
+Python is only used by the GitHub Actions jobs:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -r backend/requirements.txt
+python scripts/daily_predict.py          # scrape first: python scripts/scrape_history.py
+python scripts/historical_backtest.py --days 365   # rebuild predictions.json/summary.json from the CSVs
+python scripts/weekly_optimize.py        # writes params.json when a better pair is found
+```
+
+## Data pipeline (GitHub Actions, no Google Cloud)
+
+| Workflow | When | What it writes |
+|---|---|---|
+| `daily.yml` | 03:00 UTC daily | new bars in `history_database/`, `frontend/public/data/{predictions,summary,history-info}.json`, then deploys the site |
+| `weekly-optimize.yml` | Mondays 05:00 UTC | `frontend/public/data/params.json` (+ `optimize-runs.json`); the next daily run and the browser use it |
+| `deploy-site.yml` | push to `main`, or called by the two above | builds `frontend/dist` and deploys to the host in the repo variable `DEPLOY_TARGET` (`pages` or `firebase`) |
 
 ## Deploy
 
-```bash
-cd frontend && npm run build
-firebase deploy --only hosting
-```
+Set the repository variable `DEPLOY_TARGET` once (Settings → Secrets and variables → Actions → Variables):
+
+- `pages`: GitHub Pages (Settings → Pages → Source: GitHub Actions). URL `https://<user>.github.io/k-line-prediction/`.
+- `firebase`: Firebase Hosting (static files only, free Spark plan). Needs the secret `FIREBASE_SERVICE_ACCOUNT`.
+
+Manual build: `cd frontend && npm run build` (output in `frontend/dist`, `VITE_BASE=/k-line-prediction/` for a Pages project site).
 
 ## Testing
 

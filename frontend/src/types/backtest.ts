@@ -1,4 +1,4 @@
-// Mirrors backend/firestore_config.py frozensets — keep in sync; cross-ticket contract from K-080.
+// Mirrors backend/data_store.py field sets (formerly the Firestore documents) — keep in sync; contract from K-080.
 
 // Source: FIRESTORE_PREDICTION_FIELDS (backend/firestore_config.py)
 export interface Prediction {

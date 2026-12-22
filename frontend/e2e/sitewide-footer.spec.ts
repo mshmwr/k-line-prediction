@@ -60,34 +60,4 @@ test.describe('AC-021-FOOTER + AC-034-P3-SITEWIDE-FOOTER-4-ROUTES — shared Foo
     })
   }
 
-  test('/business-logic (logged-in state) — shared Footer still shows', async ({ page }) => {
-    // mockApis 內建 LIFO ordering（_fixtures/mock-apis.ts）；具體 route 於此後註冊。
-    await mockApis(page)
-
-    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).replace(/=/g, '')
-    const payload = btoa(JSON.stringify({
-      sub: 'business-logic-access',
-      iat: Math.floor(Date.now() / 1000),
-      exp: Math.floor(Date.now() / 1000) + 86400,
-    })).replace(/=/g, '')
-    const fakeToken = `${header}.${payload}.fakesig`
-
-    await page.route('/api/auth', route =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: fakeToken }) })
-    )
-    await page.route('/api/business-logic', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ content: '## Strategy\n\nContent body.' }),
-      })
-    )
-
-    await page.goto('/business-logic')
-    await page.getByPlaceholder('Enter access password').fill('anypass')
-    await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByText('Strategy')).toBeVisible({ timeout: 5000 })
-
-    await expectSharedFooterVisible(page)
-  })
 })

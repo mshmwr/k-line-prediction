@@ -2,11 +2,9 @@
 import os
 import sys
 
-from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from main import app
 from mock_data import generate_mock_history
 from models import MatchCase, OHLCBar
 from predictor import MA_WINDOW, compute_stats, find_top_matches, pearson_correlation, z_score_normalize
@@ -15,7 +13,6 @@ from predictor import _aligned_ma_series, _trend_direction, _query_ma_series
 from predictor import VOL_RATIO_MIN, VOL_RATIO_MAX
 
 
-client = TestClient(app)
 
 
 def test_mock_history_returns_500_bars():
@@ -131,41 +128,9 @@ def test_compute_stats_returns_extreme_order_suggestions():
     assert stats.lowest.historical_time == 'Consensus'
 
 
-def test_predict_endpoint_happy_path():
-    # Use bars from MOCK_HISTORY (seed=99, 500 daily bars from 2022-01-01) so
-    # _fetch_30d_ma_series can find a valid 30-day MA99 anchor in _history_1d.
-    history = generate_mock_history(seed=99)
-    sample = history[250:256]  # 6 bars, anchor has 250 prior bars → ample for 30d MA99
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in sample
-        ],
-        "selected_ids": [],
-        "timeframe": "1D",
-    }
-    res = client.post("/api/predict", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert len(data["matches"]) == 10
-    assert "stats" in data
-    assert "highest" in data["stats"]
 
 
 
-def test_predict_endpoint_requires_valid_date_for_ma99_trend():
-    payload = {
-        "ohlc_data": [
-            {"open": 2000 + i, "high": 2010 + i, "low": 1990 + i, "close": 2005 + i, "time": ""}
-            for i in range(20)
-        ],
-        "selected_ids": [],
-        "timeframe": "1H",
-    }
-    res = client.post("/api/predict", json=payload)
-    assert res.status_code == 422
-    assert "MA99" in res.text
 
 
 # ──────────────────────────────────────────────
@@ -317,48 +282,8 @@ def test_find_top_matches_ma99_values_are_float_or_none():
 # Task 4: predict endpoint returns query_ma99 / query_ma99_gap
 # ──────────────────────────────────────────────
 
-def test_predict_endpoint_returns_query_ma99():
-    """predict endpoint 應回傳 query_ma99 陣列，長度等於輸入的 bar 數。"""
-    history = generate_mock_history(seed=99)
-    sample = history[250:256]
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in sample
-        ],
-        "selected_ids": [],
-        "timeframe": "1D",
-    }
-    res = client.post("/api/predict", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert "query_ma99_1d" in data
-    assert len(data["query_ma99_1d"]) == len(sample)
-    assert data["query_ma99_gap_1d"] is None
 
 
-def test_predict_endpoint_matches_include_ma99():
-    """每個 match 應包含 historical_ma99 和 future_ma99。"""
-    history = generate_mock_history(seed=99)
-    sample = history[250:256]
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in sample
-        ],
-        "selected_ids": [],
-        "timeframe": "1D",
-    }
-    res = client.post("/api/predict", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    for match in data["matches"]:
-        assert "historical_ma99" in match
-        assert "future_ma99" in match
-        assert len(match["historical_ma99"]) == len(match["historical_ohlc"])
-        assert len(match["future_ma99"]) == len(match["future_ohlc"])
 
 
 # ──────────────────────────────────────────────
@@ -384,51 +309,10 @@ def _make_endpoint_bars(count: int, start_date: str = "2022-01-01") -> list[dict
     return bars
 
 
-def test_merge_and_compute_ma99_returns_query_ma99():
-    """Endpoint returns query_ma99 array with same length as input."""
-    bars = _make_endpoint_bars(24, "2024-03-01")
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in bars
-        ],
-        "timeframe": "1H",
-    }
-    res = client.post("/api/merge-and-compute-ma99", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert "query_ma99_1h" in data
-    assert len(data["query_ma99_1h"]) == 24
 
 
-def test_merge_and_compute_ma99_gap_when_no_prefix():
-    """When bars use very early dates (no prefix in history), query_ma99_gap is not None."""
-    # Use very early dates (1900s) → no prefix bars exist → MA99 cannot be calculated
-    # bar count (10) < MA_WINDOW (99) → all MA99 values are None → gap is reported
-    bars = _make_endpoint_bars(10, "1900-01-01")
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in bars
-        ],
-        "timeframe": "1H",
-    }
-    res = client.post("/api/merge-and-compute-ma99", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    # With only 10 bars and no prefix, MA99 gap should exist (< 99 bars available)
-    assert data["query_ma99_gap_1h"] is not None
 
 
-def test_merge_and_compute_ma99_empty_input():
-    """Endpoint handles ohlc_data=[] gracefully: returns 200 with empty query_ma99."""
-    res = client.post("/api/merge-and-compute-ma99", json={"ohlc_data": [], "timeframe": "1H"})
-    assert res.status_code == 200
-    data = res.json()
-    assert data["query_ma99_1h"] == []
-    assert data["query_ma99_gap_1h"] is None
 
 
 def test_make_endpoint_bars_count_over_99_produces_valid_dates():
@@ -550,27 +434,6 @@ def test_aggregate_bars_to_1d_skips_missing_date():
 # AC-1D-3: predict endpoint populates _1d fields
 # ──────────────────────────────────────────────
 
-def test_predict_endpoint_matches_include_1d_fields():
-    """AC-1D-3: each match must have non-empty historical_ohlc_1d and future_ohlc_1d."""
-    history = generate_mock_history(seed=99)
-    sample = history[250:256]
-    payload = {
-        "ohlc_data": [
-            {"open": b["open"], "high": b["high"], "low": b["low"],
-             "close": b["close"], "time": b["date"]}
-            for b in sample
-        ],
-        "selected_ids": [],
-        "timeframe": "1H",
-    }
-    res = client.post("/api/predict", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    for match in data["matches"]:
-        assert "historical_ohlc_1d" in match
-        assert "future_ohlc_1d" in match
-        assert len(match["historical_ohlc_1d"]) > 0, "historical_ohlc_1d must not be empty"
-        assert len(match["future_ohlc_1d"]) > 0, "future_ohlc_1d must not be empty"
 
 
 def test_classify_trend_single_value_returns_0():
@@ -612,7 +475,7 @@ def test_fetch_30d_ma_series_below_floor_returns_empty():
     `_fetch_30d_ma_series` must return []. Pins the gate at predictor.py:156
     at the closest layer.
     """
-    from firestore_config import DEFAULT_PARAMS
+    from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
     history = _make_real_date_1d_bars(floor - 1)  # 128 bars
     result = _fetch_30d_ma_series(history[-1]['date'], history)
@@ -630,7 +493,7 @@ def test_fetch_30d_ma_series_at_floor_returns_30_points():
     with test_fetch_30d_ma_series_below_floor_returns_empty to lock both sides
     of the threshold.
     """
-    from firestore_config import DEFAULT_PARAMS
+    from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
     history = _make_real_date_1d_bars(floor)  # 129 bars
     result = _fetch_30d_ma_series(history[-1]['date'], history)
@@ -647,7 +510,7 @@ def test_fetch_30d_ma_series_above_floor_returns_30_points():
     AC-051-10 B1 boundary unit test: at floor + 1 = 130 bars, returns 30
     floats (a sanity check that going past the floor doesn't change shape).
     """
-    from firestore_config import DEFAULT_PARAMS
+    from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
     history = _make_real_date_1d_bars(floor + 1)  # 130 bars
     result = _fetch_30d_ma_series(history[-1]['date'], history)

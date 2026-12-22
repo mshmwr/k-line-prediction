@@ -8,6 +8,7 @@ import {
   parseOfficialCsvFile,
 } from '../utils/officialCsvParsing'
 import { trackCsvUploaded, trackDemoStarted } from '../utils/analytics'
+import { publicUrl } from '../utils/dataPaths'
 
 interface Ma99Result {
   queryMa991h: (number | null)[]
@@ -76,7 +77,7 @@ export function useOfficialInput({
     let cancelled = false
     ;(async () => {
       try {
-        const response = await fetch('/examples/ETHUSDT_1h_test.csv')
+        const response = await fetch(publicUrl('examples/ETHUSDT_1h_test.csv'))
         if (!response.ok) throw new Error(`Sample fetch failed: HTTP ${response.status}`)
         const text = await response.text()
         const rows = parseOfficialCsvFile(text, 'ETHUSDT_1h_test.csv')

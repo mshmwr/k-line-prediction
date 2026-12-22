@@ -46,42 +46,11 @@ test.describe('AC-021-BODY-PAPER — body paper bg across 4 marketing routes', (
     await expectPaperBody(page)
   })
 
-  test('BusinessLogicPage (/business-logic, PasswordForm state) — body bg=#F4EFE5 + text=#1A1814', async ({ page }) => {
+  test('BusinessLogicPage (/business-logic, static notice) — body bg=#F4EFE5 + text=#1A1814', async ({ page }) => {
     await mockApis(page)
     await page.goto('/business-logic')
     await page.waitForLoadState('networkidle')
     await expectPaperBody(page)
   })
 
-  test('BusinessLogicPage (/business-logic, logged-in state) — body bg=#F4EFE5 + text=#1A1814', async ({ page }) => {
-    // mockApis 內建 LIFO ordering：catch-all 先註冊（_fixtures/mock-apis.ts）。
-    // 具體 /api/auth + /api/business-logic 在此之後註冊 → 優先匹配。
-    await mockApis(page)
-
-    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).replace(/=/g, '')
-    const payload = btoa(JSON.stringify({
-      sub: 'business-logic-access',
-      iat: Math.floor(Date.now() / 1000),
-      exp: Math.floor(Date.now() / 1000) + 86400,
-    })).replace(/=/g, '')
-    const fakeToken = `${header}.${payload}.fakesig`
-
-    await page.route('/api/auth', route =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: fakeToken }) })
-    )
-    await page.route('/api/business-logic', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ content: '## Strategy\n\nContent body.' }),
-      })
-    )
-
-    await page.goto('/business-logic')
-    await page.getByPlaceholder('Enter access password').fill('anypass')
-    await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByText('Strategy')).toBeVisible({ timeout: 5000 })
-
-    await expectPaperBody(page)
-  })
 })

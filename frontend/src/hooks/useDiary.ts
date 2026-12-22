@@ -3,6 +3,7 @@ import { ZodError } from 'zod'
 import { DiaryJsonSchema } from '../types/diary'
 import type { DiaryEntry } from '../types/diary'
 import { sortDiary } from '../utils/diarySort'
+import { publicUrl } from '../utils/dataPaths'
 
 interface DiaryState {
   entries: DiaryEntry[]
@@ -36,7 +37,7 @@ export function useDiary(limit?: number): DiaryState {
     // `disabled` state (tied to `loading === true`) until the new fetch
     // resolves. Error is cleared on success, preserved on continued failure.
 
-    fetch('/diary.json')
+    fetch(publicUrl('diary.json'))
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load diary: ${res.status}`)
         return res.json()

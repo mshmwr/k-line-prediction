@@ -1,14 +1,25 @@
 import { useState } from 'react'
-import axios from 'axios'
 import { Ma99Gap, OHLCRow, PredictResponse } from '../types'
-import { API_BASE } from '../utils/api'
+import { loadHistory, loadPredictorParams } from '../lib/historyData'
+import { InputBar, computeQueryMa99, predictLocally } from '../lib/predictor'
 
-interface Ma99RawResponse {
-  query_ma99_1h: (number | null)[]
-  query_ma99_1d: (number | null)[]
-  query_ma99_gap_1h: { from_date: string; to_date: string } | null
-  query_ma99_gap_1d: { from_date: string; to_date: string } | null
+// The pattern search used to be POST /api/predict on Cloud Run. The site is
+// static now, so it runs in the browser (lib/predictor.ts) against the history
+// CSVs published with the site. The response keeps the old API shape so the
+// mapping below is unchanged.
+
+function toInputBars(ohlcRows: OHLCRow[]): InputBar[] {
+  return ohlcRows.map(r => ({
+    open: Number(r.open),
+    high: Number(r.high),
+    low: Number(r.low),
+    close: Number(r.close),
+    time: r.time ?? '',
+  }))
 }
+
+// Let React paint the loading state before the ~0.2 s synchronous search.
+const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 function mapGap(raw: { from_date: string; to_date: string } | null | undefined): Ma99Gap | null {
   return raw ? { fromDate: raw.from_date, toDate: raw.to_date } : null
@@ -25,19 +36,12 @@ export function usePrediction() {
   ): Promise<PredictResponse | null> {
     setLoading(true)
     setError(null)
+    void selectedIds // the UI always asked for the full set; subsets are computed in workspaceComputation
     try {
-      const res = await axios.post<any>(`${API_BASE}/api/predict`, {
-        ohlc_data: ohlcRows.map(r => ({
-          open: Number(r.open),
-          high: Number(r.high),
-          low: Number(r.low),
-          close: Number(r.close),
-          time: r.time ?? '',
-        })),
-        selected_ids: selectedIds,
-        timeframe,
-      })
-      const raw = res.data
+      const [hist, params] = await Promise.all([loadHistory(), loadPredictorParams()])
+      await nextFrame()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const raw: any = await predictLocally(toInputBars(ohlcRows), timeframe, hist, params)
       return {
         matches: raw.matches.map((m: any) => ({
           id: m.id,
@@ -96,8 +100,8 @@ export function usePrediction() {
         queryMa99Gap1h: mapGap(raw.query_ma99_gap_1h),
         queryMa99Gap1d: mapGap(raw.query_ma99_gap_1d),
       }
-    } catch (e: any) {
-      setError(e?.response?.data?.detail || 'Prediction failed. Is the backend running?')
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message ? e.message : 'Prediction failed.')
       return null
     } finally {
       setLoading(false)
@@ -113,17 +117,8 @@ export function usePrediction() {
     queryMa99Gap1h: Ma99Gap | null
     queryMa99Gap1d: Ma99Gap | null
   }> {
-    const res = await axios.post<Ma99RawResponse>(`${API_BASE}/api/merge-and-compute-ma99`, {
-      ohlc_data: ohlcRows.map(r => ({
-        open: Number(r.open),
-        high: Number(r.high),
-        low: Number(r.low),
-        close: Number(r.close),
-        time: r.time ?? '',
-      })),
-      timeframe,
-    })
-    const raw = res.data
+    const hist = await loadHistory()
+    const raw = await computeQueryMa99(toInputBars(ohlcRows), timeframe, hist)
     return {
       queryMa991h: raw.query_ma99_1h ?? [],
       queryMa991d: raw.query_ma99_1d ?? [],

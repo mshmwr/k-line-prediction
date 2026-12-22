@@ -5,7 +5,7 @@ ETH/USDT K-line pattern similarity prediction system.
 ## Tech Stack
 
 - **Frontend:** TypeScript / React — after any edit, run `npx tsc --noEmit` to verify no type errors.
-- **Backend:** Python (FastAPI) — check indentation carefully; run `python -m py_compile <file>` after edits.
+- **Backend:** Python scripts run by GitHub Actions (no server; the site is static) — check indentation carefully; run `python -m py_compile <file>` after edits.
 - **Naming convention:** Backend uses `snake_case`, frontend uses `camelCase`. Always verify field name mapping when changes cross the API boundary.
 
 ## SSOT Routing (read on demand)
@@ -15,7 +15,7 @@ ETH/USDT K-line pattern similarity prediction system.
 | System architecture, API endpoints, data flow, field mapping | [ssot/system-overview.md](./ssot/system-overview.md) |
 | K-Line conventions (naming, time format, history database, env vars, pre-commit) | [ssot/conventions.md](./ssot/conventions.md) |
 | Roles, role flow, worktree isolation, hydration drift, per-role retros | [ssot/workflow.md](./ssot/workflow.md) |
-| Deploy steps (Firebase Hosting + Cloud Run, docker dry-run gate) | [ssot/deploy.md](./ssot/deploy.md) |
+| Deploy steps (static site: GitHub Actions → Pages or Firebase Hosting) | [ssot/deploy.md](./ssot/deploy.md) |
 | Frontend post-edit gate, diary.json sync, new-page checklist | [ssot/frontend-checklist.md](./ssot/frontend-checklist.md) |
 | Product requirements, acceptance criteria | [ssot/PRD.md](./ssot/PRD.md) |
 | Ticket-derived SSOT (site-content.json + sacred-registry.md) | `content/site-content.json` (hand-edit SSOT), `docs/sacred-registry.md` (generated), `scripts/build-ticket-derived-ssot.mjs` (generator) |
@@ -62,7 +62,7 @@ Sacred clauses are regression-invariant ACs declared in ticket frontmatter. Thre
 | Edit under `frontend/src/` or `frontend/e2e/` | Run `/playwright` before commit | [ssot/frontend-checklist.md §Frontend Changes](./ssot/frontend-checklist.md#frontend-changes) |
 | Commit in K-Line-Prediction session | Sync `frontend/public/diary.json` first | [ssot/frontend-checklist.md §Diary Sync Rule](./ssot/frontend-checklist.md#diary-sync-rule) |
 | Implementing new frontend page | Run new-page checklist (PRD AC + Tailwind plugins + Playwright `{ exact: true }`) | [ssot/frontend-checklist.md §Frontend Page Implementation Checklist](./ssot/frontend-checklist.md#frontend-page-implementation-checklist) |
-| PR touches `Dockerfile` / `package*.json` / `.gcloudignore` / `.dockerignore` / `frontend/scripts/*.mjs` | Run `docker build -f Dockerfile .` locally before `gh pr create` | [ssot/deploy.md §Step 0](./ssot/deploy.md#deploy-checklist-firebase-hosting--cloud-run) |
+| PR touches `package*.json` / `frontend/scripts/*.mjs` / `.github/workflows/*` / `backend/predictor.py` | Run the checklist (pytest, tsc, vitest, build, parity fixture) before `gh pr create` | [ssot/deploy.md](./ssot/deploy.md#checklist-before-merging-a-deploy-affecting-pr) |
 | Role finishes task | Prepend entry to `docs/retrospectives/<role>.md` | [ssot/workflow.md §Per-Role Retrospective Logs](./ssot/workflow.md#per-role-retrospective-logs-enabled-from-k-008) |
 | Edit to `frontend/src/assets/pipeline.svg` or `frontend/src/assets/pm-arbitration-detail.svg` | Re-screenshot `docs/images/pipeline-overview.png` and `docs/images/pm-arbitration-detail.png` from dev server (localhost:5173/about); update README with new PNGs | K-096 process rule |
 

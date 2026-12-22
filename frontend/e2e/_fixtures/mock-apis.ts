@@ -29,13 +29,14 @@ export async function mockApis(page: Page): Promise<void> {
     route.fulfill({ status: 200, body: '{}' })
   )
   // 2. 常用具體 mock — 後註冊（LIFO 優先匹配）
-  await page.route('/api/history-info', route =>
+  // Static site: history info is a JSON file written by the daily Actions job.
+  await page.route('**/data/history-info.json', route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        '1H': { filename: 'test.csv', latest: '2024-01-01 00:00', bar_count: 1000 },
-        '1D': { filename: 'test.csv', latest: '2024-01-01', bar_count: 500 },
+        '1H': { filename: 'test.csv', earliest: '2017-08-17 04:00', latest: '2024-01-01 00:00', bar_count: 1000 },
+        '1D': { filename: 'test.csv', earliest: '2017-08-17 00:00', latest: '2024-01-01 00:00', bar_count: 500 },
       }),
     })
   )
