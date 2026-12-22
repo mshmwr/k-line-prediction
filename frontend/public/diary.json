@@ -1,5 +1,15 @@
 [
   {
+    "title": "Static site follow-up",
+    "date": "2026-12-22",
+    "text": "Pointed site links at GitHub Pages, fixed the App nav link, and rewrote end-to-end tests for the in-browser predictor."
+  },
+  {
+    "title": "Static site replaces Cloud Run",
+    "date": "2026-12-22",
+    "text": "Moved predictions into the browser and GitHub Actions, so the site no longer needs a Google Cloud backend."
+  },
+  {
     "title": "Docs sweep — purge Chinese from 38 K-Line design/SSOT/retro markdowns",
     "date": "2026-05-09",
     "text": "Bulk-translated all remaining Chinese in K-Line .md files to comply with the all-English rule: PRD, tech-debt, system-overview, conventions, 6 role retrospectives, and 28 design docs. Documented exceptions retained for CJK regex char classes, before-change source-code literals, and grep-search demonstrations."

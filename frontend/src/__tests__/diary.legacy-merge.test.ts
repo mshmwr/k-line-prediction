@@ -7,7 +7,7 @@ import { DiaryJsonSchema } from '../types/diary'
 // Required shape per design §3.4 + PM ruling:
 //   title: "Early project phases and deployment setup"
 //   date: "2026-04-16"
-//   text: 50–100 words
+//   text: ≤25 words (Diary Sync Rule hard cap; the original 50–100 range was superseded when diary.json was trimmed)
 //   ticketId key absent (not empty string, not null, not undefined)
 
 const LEGACY_TITLE = 'Early project phases and deployment setup'
@@ -35,12 +35,12 @@ describe('AC-024-LEGACY-MERGE — legacy entry constraints', () => {
     expect(legacy!.date).toBe('2026-04-16')
   })
 
-  it('legacy entry text word count is within 50–100', () => {
+  it('legacy entry text is non-empty and within the 25-word cap', () => {
     const entries = DiaryJsonSchema.parse(diaryRaw)
     const legacy = entries.find((e) => e.title === LEGACY_TITLE)
     const words = legacy!.text.trim().split(/\s+/).filter(Boolean).length
-    expect(words).toBeGreaterThanOrEqual(50)
-    expect(words).toBeLessThanOrEqual(100)
+    expect(words).toBeGreaterThan(0)
+    expect(words).toBeLessThanOrEqual(25)
   })
 
   it('legacy entry stores ticketId as key-absent (not "", null, or undefined explicit)', () => {

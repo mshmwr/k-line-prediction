@@ -7,7 +7,7 @@
 
 <!-- DO NOT EDIT inside markers — generator overwrites. Edit content/site-content.json instead. -->
 <!-- STACK:start -->
-[![Live Demo](https://img.shields.io/badge/Live-Demo-blue)](https://k-line-prediction-app.web.app)
+[![Live Demo](https://img.shields.io/badge/Live-Demo-blue)](https://mshmwr.github.io/k-line-prediction)
 [![Frontend](https://img.shields.io/badge/Frontend-TypeScript%20%2B%20React%20%2B%20Vite-3178C6?logo=typescript)](https://vitejs.dev/)
 [![Backend](https://img.shields.io/badge/Backend-Python%20%2B%20FastAPI-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Hosting](https://img.shields.io/badge/Hosting-Firebase%20Hosting%20%2B%20Cloud%20Run-FFCA28?logo=firebase)](https://firebase.google.com/)
@@ -58,11 +58,11 @@ Each rule was written after a specific failure was observed during the build. Fi
 
 <!-- DO NOT EDIT inside markers — generator overwrites. Edit content/site-content.json instead. -->
 <!-- NAMED-ARTEFACTS:start -->
-- **Real CSV integration test mandatory** — backend integration tests use the actual ETHUSDT-1h Binance CSV fixture, not fabricated data. mock data passes when the real format drifts; only a real-CSV integration test catches the exact failure mode (Sacred floor misalignment under real bar counts). See [docs/tickets/K-051-daily-db-backfill-rollup-fix.md](./docs/tickets/K-051-daily-db-backfill-rollup-fix.md).
-- **Deploy local docker dry-run** — before opening any PR that touches Dockerfile, package*.json, .gcloudignore, or deploy scripts, run `docker build -f Dockerfile .` locally. catches build-time blockers (env injection, lockfile drift, missing binaries) before a Cloud Build round-trip. See [docs/tickets/K-049-public-surface-plumbing.md](./docs/tickets/K-049-public-surface-plumbing.md).
 - **Bug Found Protocol** — when a code reviewer finds a bug, the responsible role writes a short retrospective naming the root cause before any fix begins. See [bug-found-protocol](#).
-- **Ticket-derived SSOT pipeline** — `content/site-content.json` is the single hand-edited source for portfolio metrics, stack, processRules, and renderSlots. the generator `build-ticket-derived-ssot.mjs` auto-fills computed fields and writes README marker blocks from it — no ticket data lives in more than one hand-edited file. See [docs/tickets/K-052-content-ssot.md](./docs/tickets/K-052-content-ssot.md).
-- **Pencil–code parity code review** — the code reviewer runs a line-by-line parity check between the Pencil design JSON (`specs/<frame>.json`) and the shipped component props, including typography, spacing, and color tokens. divergences not listed in `design-exemptions.md` are Critical findings that block merge. See [docs/tickets/K-034-about-spec-audit-and-workflow-codification.md](./docs/tickets/K-034-about-spec-audit-and-workflow-codification.md).
+- **Deploy local docker dry-run** — before opening any PR that touches Dockerfile, package*.json, .gcloudignore, or deploy scripts, run `docker build -f Dockerfile .` locally. catches build-time blockers (env injection, lockfile drift, missing binaries) before a Cloud Build round-trip. See [docs/tickets/K-049-public-surface-plumbing.md](./docs/tickets/K-049-public-surface-plumbing.md).
+- **Real CSV integration test mandatory** — backend integration tests use the actual ETHUSDT-1h Binance CSV fixture, not fabricated data. mock data passes when the real format drifts; only a real-CSV integration test catches the exact failure mode (Sacred floor misalignment under real bar counts). See [docs/tickets/K-051-daily-db-backfill-rollup-fix.md](./docs/tickets/K-051-daily-db-backfill-rollup-fix.md).
+- **Contract test SSOT fixture** — the cross-layer API contract between frontend and backend is locked by a SSOT fixture in the E2E test suite (`compute_stats` response shape). any backend change that breaks the fixture requires a PM-approved contract renegotiation, not a silent AC amendment. See [docs/tickets/K-013-consensus-stats-contract.md](./docs/tickets/K-013-consensus-stats-contract.md).
+- **Pencil as design source of truth** — only the Designer role edits the `.pen` design files; every other role reads the exported JSON + PNG. The code reviewer runs a line-by-line parity check between the design and the shipped component. Added during K-034 after shipped components kept diverging from the design without anyone noticing. See [docs/tickets/K-034](./docs/tickets/K-034-about-spec-audit-and-workflow-codification.md). See [docs/tickets/K-034-about-spec-audit-and-workflow-codification.md](./docs/tickets/K-034-about-spec-audit-and-workflow-codification.md).
 <!-- NAMED-ARTEFACTS:end -->
 
 ## Folder structure

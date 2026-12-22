@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { mockApis } from './_fixtures/mock-apis.ts'
+import { mockHistoryInfo } from './_fixtures/mock-predictor.ts'
 
 /**
  * K-046 Phase 2 — Example CSV Download + `/app` UI Restructure.
@@ -15,7 +16,7 @@ import { mockApis } from './_fixtures/mock-apis.ts'
  *   T4  AC-046-PHASE2-UI-LINK-MOVED (case B)    link NOT INSIDE history-reference-section
  *   T5  AC-046-PHASE2-UI-UPLOAD-HIDDEN          no Upload History CSV label / input
  *   T6  AC-046-PHASE2-HISTORY-LABEL-KEPT        "History Reference" label visible + scoped
- *   T7  AC-046-PHASE2-HISTORY-INFO-RENDERS      mocked /api/history-info → filename renders
+ *   T7  AC-046-PHASE2-HISTORY-INFO-RENDERS      mocked history-info.json → filename renders
  *   T8  AC-046-PHASE2-UI-LINK-MOVED (computed)  font-size ≥ 12px + color ≥ gray-400
  *
  * LIFO mock ordering: `mockApis(page)` first (catch-all + default history-info),
@@ -27,6 +28,11 @@ const EXAMPLE_CSV_NAME = 'ETHUSDT_1h_test.csv'
 // Phase 2 fixture refresh (24-row 12-col Binance raw klines, headerless).
 // Probed via `stat -f%z frontend/public/examples/ETHUSDT_1h_test.csv`.
 const EXPECTED_BYTES = 3926
+
+/** Bar time 'YYYY-MM-DD HH:00' (UTC) from n hours ago; the page derives freshness from it. */
+function hoursAgo(n: number): string {
+  return new Date(Date.now() - n * 3_600_000).toISOString().slice(0, 13).replace('T', ' ') + ':00'
+}
 
 function parseRgbTriplet(color: string): [number, number, number] | null {
   const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
@@ -120,20 +126,14 @@ test.describe('K-046 Phase 2 — example download + UI restructure', () => {
     await expect(scopedLabel).toHaveCount(1)
   })
 
-  test('T7 AC-046-PHASE2-HISTORY-INFO-RENDERS — historyInfo filename renders after mocked /api/history-info', async ({ page }) => {
+  test('T7 AC-046-PHASE2-HISTORY-INFO-RENDERS — historyInfo filename renders after mocked history-info.json', async ({ page }) => {
     // Explicit mock override so the filename assertion is not dependent on the
     // default `test.csv` shape from `mockApis`.
     await mockApis(page)
-    await page.route('/api/history-info', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: '2026-04-08 23:00', bar_count: 73990 },
-          '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: '2026-04-08', bar_count: 3080 },
-        }),
-      }),
-    )
+    await mockHistoryInfo(page, {
+      '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: '2026-04-08 23:00', bar_count: 73990 },
+      '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: '2026-04-08', bar_count: 3080 },
+    })
     await page.goto('/app')
 
     const filenameText = page
@@ -171,36 +171,24 @@ test.describe('K-046 Phase 2 — example download + UI restructure', () => {
     expect(b).toBeGreaterThanOrEqual(175)
   })
 
-  test('T9 AC-048-P1-02 freshness_hours 528 renders "· 22d 0h ago"', async ({ page }) => {
+  test('T9 AC-048-P1-02 latest bar 528h old renders "· 22d 0h ago"', async ({ page }) => {
     await mockApis(page)
-    await page.route('/api/history-info', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: '2026-04-08 23:00', bar_count: 73990, freshness_hours: 528 },
-          '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: '2026-04-08', bar_count: 3080, freshness_hours: 5 },
-        }),
-      }),
-    )
+    await mockHistoryInfo(page, {
+      '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: hoursAgo(528), bar_count: 73990 },
+      '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: hoursAgo(5), bar_count: 3080 },
+    })
     await page.goto('/app')
 
     const section = page.locator('[data-testid="history-reference-section"]')
     await expect(section.getByText(/22d 0h ago/)).toBeVisible()
   })
 
-  test('T10 AC-048-P1-02 freshness_hours 72 renders stale indicator', async ({ page }) => {
+  test('T10 AC-048-P1-02 latest bar 72h old renders stale indicator', async ({ page }) => {
     await mockApis(page)
-    await page.route('/api/history-info', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: '2026-04-27 03:00', bar_count: 73990, freshness_hours: 72 },
-          '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: '2026-04-27', bar_count: 3080, freshness_hours: 3 },
-        }),
-      }),
-    )
+    await mockHistoryInfo(page, {
+      '1H': { filename: 'Binance_ETHUSDT_1h.csv', latest: hoursAgo(72), bar_count: 73990 },
+      '1D': { filename: 'Binance_ETHUSDT_1d.csv', latest: hoursAgo(3), bar_count: 3080 },
+    })
     await page.goto('/app')
 
     const staleDiv = page.locator('[data-testid="history-freshness-stale"]')

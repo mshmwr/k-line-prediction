@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://k-line-prediction-app.web.app/sitemap.xml
+Sitemap: https://mshmwr.github.io/k-line-prediction/sitemap.xml

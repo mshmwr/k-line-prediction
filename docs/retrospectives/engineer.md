@@ -1,5 +1,12 @@
 # Engineer Retrospective Log — K-Line Prediction
 
+## 2026-12-22 — Static site follow-up (post PR #183)
+
+**What went well:** Replacing the two predictor exports at the Vite module boundary kept every UI spec's payloads and assertions intact after the API was removed.
+**What went wrong:** The nav App link was a hard-coded `/app`, which 404s under the GitHub Pages base path; tests only ran with base `/`. The backtest spec still mocked Firestore and mostly passed against live data.
+**Next time improvement:** When the base path or data source changes, check a build with the production base path and grep the specs for mocks of the old source.
+**Slowest step:** Playwright 1.32 cannot load the TypeScript specs on Node 22; run it on Node 20 (package.json engines).
+
 ## 2026-05-06 — K-097
 
 **What went well:** Spec field names (`hit_rate_low`, `sample_size`) verified against `compute_backtest_summary` before writing — no naming drift.

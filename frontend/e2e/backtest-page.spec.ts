@@ -1,180 +1,69 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // K-081 — /backtest route E2E spec
-// All Firestore REST calls are intercepted by page.route() + route.fulfill()
-// No live network calls in tests (AC-081-PLAYWRIGHT-SPEC)
+// The page reads static JSON files (data/*.json, written by the daily and weekly
+// Actions jobs). They are intercepted here so results don't depend on live data.
 
 // ─── Mock payloads ─────────────────────────────────────────────────────────────
 
-const mockSummaryResponse = {
-  documents: [
+const mockSummary = {
+  hit_rate_high: 0.75,
+  hit_rate_low: 0.68,
+  avg_mae: 12.3456,
+  avg_rmse: 15.6789,
+  sample_size: 28,
+  window_days: 30,
+  computed_at: '2026-05-02T04:00:00Z',
+  per_trend: {
+    up: { hit_rate_high: 0.8, hit_rate_low: 0.72, avg_mae: 11.1111, sample_size: 14 },
+    down: { hit_rate_high: 0.65, hit_rate_low: 0.6, avg_mae: 14.2222, sample_size: 10 },
+    flat: { hit_rate_high: 0.5, hit_rate_low: 0.5, avg_mae: 13.3333, sample_size: 4 },
+  },
+}
+
+const mockParams = { ma_trend_window_days: 30, pearson_threshold: 0.45, top_k: 10, optimized_at: null }
+
+const basePrediction = { params_hash: 'abc123', top_k_count: 10, trend: 'up', hour_start: 4, source: 'live' }
+
+// Two predictions with realised outcomes, for the chart
+const mockPredictions = {
+  predictions: [
     {
-      name: 'projects/k-line-prediction/databases/(default)/documents/backtest_summaries/2026-05-02',
-      fields: {
-        hit_rate_high: { doubleValue: 0.75 },
-        hit_rate_low: { doubleValue: 0.68 },
-        avg_mae: { doubleValue: 12.3456 },
-        avg_rmse: { doubleValue: 15.6789 },
-        sample_size: { integerValue: '28' },
-        window_days: { integerValue: '30' },
-        computed_at: { stringValue: '2026-05-02T04:00:00Z' },
-        per_trend: {
-          mapValue: {
-            fields: {
-              up: {
-                mapValue: {
-                  fields: {
-                    hit_rate_high: { doubleValue: 0.80 },
-                    hit_rate_low: { doubleValue: 0.72 },
-                    avg_mae: { doubleValue: 11.1111 },
-                    sample_size: { integerValue: '14' },
-                  },
-                },
-              },
-              down: {
-                mapValue: {
-                  fields: {
-                    hit_rate_high: { doubleValue: 0.65 },
-                    hit_rate_low: { doubleValue: 0.60 },
-                    avg_mae: { doubleValue: 14.2222 },
-                    sample_size: { integerValue: '10' },
-                  },
-                },
-              },
-              flat: {
-                mapValue: {
-                  fields: {
-                    hit_rate_high: { doubleValue: 0.50 },
-                    hit_rate_low: { doubleValue: 0.50 },
-                    avg_mae: { doubleValue: 13.3333 },
-                    sample_size: { integerValue: '4' },
-                  },
-                },
-              },
-            },
-          },
-        },
+      ...basePrediction,
+      id: '2026-05-01-04',
+      projected_high: 3200, projected_low: 3100, projected_median: 3150,
+      query_ts: '2026-05-01 04:00', created_at: '2026-05-01T04:01:00Z',
+      actual: {
+        high_hit: true, low_hit: false, mae: 11.1, rmse: 14.2,
+        actual_high: 3210, actual_low: 3090, computed_at: '2026-05-04T04:00:00Z',
+      },
+    },
+    {
+      ...basePrediction,
+      id: '2026-05-02-04',
+      projected_high: 3300, projected_low: 3200, projected_median: 3250,
+      query_ts: '2026-05-02 04:00', created_at: '2026-05-02T04:01:00Z',
+      actual: {
+        high_hit: true, low_hit: true, mae: 10.5, rmse: 13.8,
+        actual_high: 3320, actual_low: 3180, computed_at: '2026-05-05T04:00:00Z',
       },
     },
   ],
 }
 
-const mockParamsResponse = {
-  name: 'projects/k-line-prediction/databases/(default)/documents/predictor_params/active',
-  fields: {
-    window_days: { integerValue: '30' },
-    pearson_threshold: { doubleValue: 0.4 },
-    top_k: { integerValue: '10' },
-    optimized_at: { nullValue: null },
-  },
-}
-
-// Two predictions + matching actuals for chart
-const mockRunQueryPredictions = [
-  {
-    document: {
-      name: 'projects/k-line-prediction/databases/(default)/documents/predictions/2026-05-01-04',
-      fields: {
-        params_hash: { stringValue: 'abc123' },
-        projected_high: { doubleValue: 3200 },
-        projected_low: { doubleValue: 3100 },
-        projected_median: { doubleValue: 3150 },
-        top_k_count: { integerValue: '10' },
-        trend: { stringValue: 'up' },
-        query_ts: { stringValue: '2026-05-01T04:00:00Z' },
-        created_at: { stringValue: '2026-05-01T04:01:00Z' },
-      },
-    },
-  },
-  {
-    document: {
-      name: 'projects/k-line-prediction/databases/(default)/documents/predictions/2026-05-02-04',
-      fields: {
-        params_hash: { stringValue: 'abc123' },
-        projected_high: { doubleValue: 3300 },
-        projected_low: { doubleValue: 3200 },
-        projected_median: { doubleValue: 3250 },
-        top_k_count: { integerValue: '10' },
-        trend: { stringValue: 'up' },
-        query_ts: { stringValue: '2026-05-02T04:00:00Z' },
-        created_at: { stringValue: '2026-05-02T04:01:00Z' },
-      },
-    },
-  },
-]
-
-const mockRunQueryActuals = [
-  {
-    document: {
-      name: 'projects/k-line-prediction/databases/(default)/documents/actuals/2026-05-01-04',
-      fields: {
-        high_hit: { booleanValue: true },
-        low_hit: { booleanValue: false },
-        mae: { doubleValue: 11.1 },
-        rmse: { doubleValue: 14.2 },
-        actual_high: { doubleValue: 3210 },
-        actual_low: { doubleValue: 3090 },
-        computed_at: { stringValue: '2026-05-04T04:00:00Z' },
-      },
-    },
-  },
-  {
-    document: {
-      name: 'projects/k-line-prediction/databases/(default)/documents/actuals/2026-05-02-04',
-      fields: {
-        high_hit: { booleanValue: true },
-        low_hit: { booleanValue: true },
-        mae: { doubleValue: 10.5 },
-        rmse: { doubleValue: 13.8 },
-        actual_high: { doubleValue: 3320 },
-        actual_low: { doubleValue: 3180 },
-        computed_at: { stringValue: '2026-05-05T04:00:00Z' },
-      },
-    },
-  },
-]
-
 // ─── Route mock helper ─────────────────────────────────────────────────────────
 
-async function mockFirestore(page: import('@playwright/test').Page) {
-  await page.route('**/firestore.googleapis.com/**', async (route) => {
-    const url = route.request().url()
-    const method = route.request().method()
-
-    if (method === 'POST' && url.includes('runQuery')) {
-      // Determine collection from the request body
-      const body = route.request().postData() ?? ''
-      if (body.includes('"predictions"')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockRunQueryPredictions),
-        })
-      } else if (body.includes('"actuals"')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockRunQueryActuals),
-        })
-      } else {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
-      }
-    } else if (url.includes('/backtest_summaries')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockSummaryResponse),
-      })
-    } else if (url.includes('/predictor_params/active')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockParamsResponse),
-      })
-    } else {
-      await route.continue()
-    }
-  })
+async function mockBacktestData(page: Page, delayMs = 0) {
+  for (const [file, payload] of [
+    ['summary', mockSummary],
+    ['params', mockParams],
+    ['predictions', mockPredictions],
+  ] as const) {
+    await page.route(`**/data/${file}.json`, async route => {
+      if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs))
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) })
+    })
+  }
 }
 
 // ─── Test cases ────────────────────────────────────────────────────────────────
@@ -187,13 +76,17 @@ test.describe('AC-081-PLAYWRIGHT-SPEC — /backtest route', () => {
       if (msg.type() === 'error') consoleErrors.push(msg.text())
     })
 
-    await mockFirestore(page)
+    await mockBacktestData(page)
     await page.goto('/backtest')
 
     await expect(page.getByTestId('backtest-summary-card')).toBeVisible({ timeout: 10000 })
     await expect(page.getByTestId('per-trend-table')).toBeVisible()
     await expect(page.getByTestId('time-series-chart')).toBeVisible()
     await expect(page.getByTestId('active-params-card')).toBeVisible()
+
+    // Values come from the mocked files, not the committed data
+    await expect(page.getByTestId('summary-hit_rate_high')).toHaveText('75.0%')
+    await expect(page.getByTestId('param-pearson_threshold')).toHaveText('0.45')
 
     // Chart container must have non-zero dimensions (AC-081-TIME-SERIES-CHART)
     const chartBox = await page.getByTestId('time-series-chart').boundingBox()
@@ -207,7 +100,7 @@ test.describe('AC-081-PLAYWRIGHT-SPEC — /backtest route', () => {
 
   // Case 2: per-trend table has exactly 3 data rows in order up → down → flat
   test('case 2: per-trend table has 3 rows in order up → down → flat', async ({ page }) => {
-    await mockFirestore(page)
+    await mockBacktestData(page)
     await page.goto('/backtest')
     await expect(page.getByTestId('per-trend-table')).toBeVisible({ timeout: 10000 })
 
@@ -222,37 +115,23 @@ test.describe('AC-081-PLAYWRIGHT-SPEC — /backtest route', () => {
     await expect(thirdCell).toHaveText('flat', { exact: true })
   })
 
-  // Case 3: loading state — summary-card-loading visible during Firestore delay
+  // Case 3: loading state — summary-card-loading visible while the data files load
   test('case 3: loading state shows summary-card-loading while fetch is pending', async ({ page }) => {
-    // Mock with 600ms delay so we can catch the loading state
-    await page.route('**/firestore.googleapis.com/**', async (route) => {
-      await new Promise(resolve => setTimeout(resolve, 600))
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockSummaryResponse),
-      })
-    })
+    // 600ms delay so we can catch the loading state
+    await mockBacktestData(page, 600)
 
     await page.goto('/backtest')
     // Loading skeleton should be immediately visible before fetch resolves
     await expect(page.getByTestId('summary-card-loading')).toBeVisible({ timeout: 2000 })
   })
 
-  // Case 4: error state — summary-card-error visible when fetch fails twice
-  test('case 4: error state shows summary-card-error when Firestore fetch fails', async ({ page }) => {
-    // Mock all Firestore requests to fail with 500
-    await page.route('**/firestore.googleapis.com/**', async (route) => {
-      await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Internal"}' })
-    })
+  // Case 4: error state — summary-card-error visible when the fetch fails
+  test('case 4: error state shows summary-card-error when summary.json cannot be loaded', async ({ page }) => {
+    await page.route('**/data/summary.json', route =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Internal"}' })
+    )
 
     await page.goto('/backtest')
-    // After retry (5s delay in hook), error state should appear — use extended timeout
-    await expect(page.getByTestId('summary-card-error')).toBeVisible({ timeout: 15000 })
-    // Error message should contain some text (the hook sets error = HTTP 500 message)
-    const errorEl = page.getByTestId('summary-card-error')
-    const errorText = await errorEl.textContent()
-    expect(errorText).toBeTruthy()
-    expect(errorText!.length).toBeGreaterThan(0)
+    await expect(page.getByTestId('summary-card-error')).toHaveText('No backtest summary available yet', { timeout: 10_000 })
   })
 })

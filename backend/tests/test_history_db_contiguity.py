@@ -52,7 +52,7 @@ def _load_dates_ascending() -> list[date]:
     for row in data_rows:
         if not row:
             continue
-        dates.append(datetime.strptime(row[date_col], "%Y-%m-%d").date())
+        dates.append(datetime.strptime(row[date_col][:10], "%Y-%m-%d").date())
     return sorted(dates)
 
 
