@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
+import { mockHistoryInfo, mockPredictor } from './_fixtures/mock-predictor.ts'
 
 /**
  * AC-013-APPPAGE-E2E — Consensus Stats SSOT chart visibility across selection states.
@@ -187,15 +188,8 @@ const MOCK_PREDICT_ONE_FUTURE_BAR = {
 // ── Shared setup helper ──────────────────────────────────────────────────────
 
 async function setupAndPredict(page: Page, predictResponse: object) {
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_MA99_RESPONSE) })
-  )
-  await page.route('/api/predict', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(predictResponse) })
-  )
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, { ma99: () => MOCK_MA99_RESPONSE, predict: () => predictResponse })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
   await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })

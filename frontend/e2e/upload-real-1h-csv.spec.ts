@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
+import { mockHistoryInfo, mockPredictor } from './_fixtures/mock-predictor.ts'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -110,7 +111,7 @@ const MOCK_PREDICT_BASE = {
 // ── Shared helper ────────────────────────────────────────────────────────────
 
 /**
- * Register all three predict-flow mocks (history-info, merge-and-compute-ma99, predict),
+ * Mock history-info and the two in-browser predictor calls,
  * navigate to /app, upload the real fixture, and click Start Prediction.
  *
  * Single-file `setInputFiles` array — the fixture is one 24-row file ending at
@@ -118,15 +119,8 @@ const MOCK_PREDICT_BASE = {
  * 24-row files for a 48-bar 2-day input).
  */
 async function uploadRealCsvAndPredict(page: Page) {
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_MA99_RESPONSE) })
-  )
-  await page.route('/api/predict', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_PREDICT_BASE) })
-  )
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, { ma99: () => MOCK_MA99_RESPONSE, predict: () => MOCK_PREDICT_BASE })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
   await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })
@@ -148,7 +142,7 @@ async function uploadRealCsvAndPredict(page: Page) {
 test('AC-051-09-UPLOAD-SUCCESS: real 24-bar 1H CSV uploads, predict succeeds, MainChart + MatchList render', async ({ page }) => {
   await uploadRealCsvAndPredict(page)
 
-  // MatchList card visible — confirms /api/predict response was rendered.
+  // MatchList card visible — confirms the predictor result was rendered.
   // r = 0.9500 mirrors MOCK_PREDICT_BASE.matches[0].correlation (0.95).
   await expect(page.getByText('r = 0.9500')).toBeVisible({ timeout: 5000 })
 
@@ -175,9 +169,26 @@ test('AC-051-09-NO-MA-HISTORY-MESSAGE: Sacred ma_history error message must not 
   await expect(page.getByText('r = 0.9500')).toBeVisible({ timeout: 5000 })
 
   // K-015 sacred / K-051 user-bug-class anchor: backend's "ma_history requires at least
-  // 129 daily bars ending at that date" must not surface when DB is healthy. With mocked
-  // /api/predict returning matches, this string should be absent from the DOM.
+  // 129 daily bars ending at that date" must not surface when DB is healthy. With a mocked
+  // predictor returning matches, this string should be absent from the DOM.
   // Case-insensitive flag /i is intentional — guards against any future i18n casing drift
   // while still flagging the substring stability that the K-051 user-retest SOP greps.
   await expect(page.getByText(/ma_history requires/i)).toHaveCount(0)
+})
+
+test('AC-051-09-REAL-PREDICTOR: unmocked in-browser search over the published CSVs returns 5 matches', async ({ page }) => {
+  // No predictor or history mocks: loads the real history CSVs and runs the real search.
+  await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })
+  await page.goto('/app')
+  await page.locator('input[type="file"][multiple]').setInputFiles([
+    { name: 'ETHUSDT-1h-2026-04-07.csv', mimeType: 'text/csv', buffer: REAL_1H_CSV_BYTES },
+  ])
+
+  const predictBtn = page.getByRole('button', { name: /Start Prediction/ })
+  await expect(predictBtn).toBeEnabled({ timeout: 15_000 })
+  await predictBtn.click()
+
+  await expect(page.getByText(/^r = [01]\.\d{4}$/)).toHaveCount(5, { timeout: 15_000 })
+  await expect(page.getByTestId('stats-projection-chart-1h')).toBeVisible()
+  await expect(page.getByTestId('error-toast')).toHaveCount(0)
 })

@@ -609,8 +609,11 @@ test.describe('DiaryPage — AC-024-LOADING-ERROR-PRESERVED', () => {
   test('T-L1: slow-network — diary-loading visible with role/label/text, then entries appear', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const fixture = await loadFixture('diary-three.json')
+    // Hold the response until the loading assertions are done (a fixed delay is racy).
+    let release: () => void = () => {}
+    const released = new Promise<void>((resolve) => { release = resolve })
     await page.route('**/diary.json', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await released
       await mockDiaryBody(route, fixture)
     })
 
@@ -625,6 +628,7 @@ test.describe('DiaryPage — AC-024-LOADING-ERROR-PRESERVED', () => {
     await expect(page.locator('[data-testid="diary-entry"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="diary-empty"]')).toHaveCount(0)
 
+    release()
     await navigationPromise
     await expect(page.locator('[data-testid="diary-entry"]').first()).toBeVisible()
     await expect(page.locator('[data-testid="diary-loading"]')).toHaveCount(0)
@@ -809,10 +813,12 @@ test.describe('DiaryPage — AC-059-INFINITE-SCROLL', () => {
 
   test('AC-059-PAPER-PALETTE: diary-loading inner container has paper-palette background', async ({ page }) => {
     // DiaryLoading inner container uses bg-[#F4EFE5] (paper-palette rebrand, K-059 §5).
-    // Route intercepts diary.json with a 300ms delay to hold loading state visible.
+    // Route holds diary.json until the assertions are done so the loading state stays visible.
     const fixture = await loadFixture('diary-five.json')
+    let release: () => void = () => {}
+    const released = new Promise<void>((resolve) => { release = resolve })
     await page.route('**/diary.json', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await released
       await mockDiaryBody(route, fixture)
     })
     const navigationPromise = page.goto('/diary')
@@ -821,6 +827,7 @@ test.describe('DiaryPage — AC-059-INFINITE-SCROLL', () => {
     // Inner card carries the paper-palette background colour
     const innerCard = loading.locator('div').first()
     await expect(innerCard).toHaveCSS('background-color', 'rgb(244, 239, 229)')
+    release()
     await navigationPromise
   })
 

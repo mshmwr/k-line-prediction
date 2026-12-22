@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
+import { mockHistoryInfo, mockPredictor } from './_fixtures/mock-predictor.ts'
 
 // ── Fixture helpers ──────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ const MOCK_STATS = {
 // KG-061-02: MA99 computation correctness (e.g. correct sliding window, numeric precision) is
 // backend unit test territory — not verifiable from the Playwright mock layer.
 // KG-061-03: file upload byte integrity (binary-exact round-trip) is not verifiable from
-// the Playwright mock layer; covered by backend integration tests.
+// the Playwright mock layer; covered by predictor.parity.test.ts and the unmocked case in upload-real-1h-csv.spec.ts.
 
 /** 48 non-null MA99 values; last value = 1897, formatted as "1,897.00". */
 const QUERY_MA99 = Array.from({ length: 48 }, (_, i) => 1850 + i)
@@ -152,15 +153,8 @@ async function setupAndPredict(
   predictResponse: object,
   ma99Response: object = MOCK_MA99_RESPONSE,
 ) {
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ma99Response) })
-  )
-  await page.route('/api/predict', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(predictResponse) })
-  )
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, { ma99: () => ma99Response, predict: () => predictResponse })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
   await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })
@@ -223,12 +217,12 @@ test('predict button is disabled with maLoading tooltip while MA99 is computing'
   let resolveMA99: ((value: unknown) => void) | null = null
   const ma99Pending = new Promise(resolve => { resolveMA99 = resolve })
 
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', async route => {
-    await ma99Pending
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_MA99_RESPONSE) })
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, {
+    ma99: async () => {
+      await ma99Pending
+      return MOCK_MA99_RESPONSE
+    },
   })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
@@ -257,12 +251,12 @@ test('MainChart shows MA99 computing label while loading, then value after load'
   let resolveMA99: ((value: unknown) => void) | null = null
   const ma99Pending = new Promise(resolve => { resolveMA99 = resolve })
 
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', async route => {
-    await ma99Pending
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_MA99_RESPONSE) })
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, {
+    ma99: async () => {
+      await ma99Pending
+      return MOCK_MA99_RESPONSE
+    },
   })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
@@ -310,22 +304,20 @@ test('MatchList card shows no trend label when future_ma99 has fewer than 2 valu
   await expect(page.getByText(/↑|↓/)).not.toBeVisible()
 })
 
-test('shared 1D toggle sends native 1D timeframe to MA99 and predict APIs', async ({ page }) => {
+test('shared 1D toggle passes native 1D timeframe to the MA99 and predict calls', async ({ page }) => {
   let ma99Timeframe = ''
   let predictTimeframe = ''
 
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', async route => {
-    const body = route.request().postDataJSON() as { timeframe?: string }
-    ma99Timeframe = body.timeframe ?? ''
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_MA99_RESPONSE) })
-  })
-  await page.route('/api/predict', async route => {
-    const body = route.request().postDataJSON() as { timeframe?: string }
-    predictTimeframe = body.timeframe ?? ''
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_PREDICT_NO_GAP) })
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, {
+    ma99: timeframe => {
+      ma99Timeframe = timeframe
+      return MOCK_MA99_RESPONSE
+    },
+    predict: timeframe => {
+      predictTimeframe = timeframe
+      return MOCK_PREDICT_NO_GAP
+    },
   })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
@@ -353,15 +345,8 @@ test('Statistics shows both Consensus Forecast (1H) and Consensus Forecast (1D)'
 })
 
 test('shared 1D toggle updates match list header to date-only display', async ({ page }) => {
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query_ma99_1d: [1880, 1890], query_ma99_gap_1d: null }) })
-  )
-  await page.route('/api/predict', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_PREDICT_NATIVE_1D) })
-  )
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, { ma99: () => ({ query_ma99_1d: [1880, 1890], query_ma99_gap_1d: null }), predict: () => MOCK_PREDICT_NATIVE_1D })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
   await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })
@@ -383,15 +368,8 @@ test('shared 1D toggle updates match list header to date-only display', async ({
 test('AC-1D-1: in 1D mode, match card right badge shows daily bar count not No future bars', async ({ page }) => {
   const mock1dMA99 = { query_ma99_1d: [1880, 1890], query_ma99_gap_1d: null }
 
-  await page.route('/api/history-info', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_HISTORY_INFO) })
-  )
-  await page.route('/api/merge-and-compute-ma99', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock1dMA99) })
-  )
-  await page.route('/api/predict', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_PREDICT_NO_GAP) })
-  )
+  await mockHistoryInfo(page, MOCK_HISTORY_INFO)
+  await mockPredictor(page, { ma99: () => mock1dMA99, predict: () => MOCK_PREDICT_NO_GAP })
 
   // Dismiss cookie consent banner before page load so it does not intercept pointer events.
   await page.addInitScript(() => { localStorage.setItem('kline-consent', 'granted') })

@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { HomeIcon } from 'lucide-react'
+import { publicUrl } from '../utils/dataPaths'
 
 /**
  * UnifiedNavBar — AC-021-NAVBAR / K-030
@@ -49,7 +50,7 @@ export default function UnifiedNavBar() {
       return (
         <a
           key={link.path}
-          href={link.path}
+          href={publicUrl(link.path)}
           target="_blank"
           rel="noopener noreferrer"
           className={navLinkClass(link.path, mobile)}

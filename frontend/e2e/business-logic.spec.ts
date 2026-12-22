@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { mockApis } from './_fixtures/mock-apis'
+import { mockApis } from './_fixtures/mock-apis.ts'
 
 // The password gate (POST /api/auth + GET /api/business-logic on Cloud Run) was
 // removed when the site became fully static: a static site cannot keep a

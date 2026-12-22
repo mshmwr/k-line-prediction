@@ -70,7 +70,7 @@ const LINK_HREF_BY_CATEGORY = {
 }
 
 // Live Demo badge — hardcoded, prepended verbatim (not derived from stack[])
-const LIVE_DEMO_BADGE_LITERAL = '[![Live Demo](https://img.shields.io/badge/Live-Demo-blue)](https://k-line-prediction-app.web.app)'
+const LIVE_DEMO_BADGE_LITERAL = '[![Live Demo](https://img.shields.io/badge/Live-Demo-blue)](https://mshmwr.github.io/k-line-prediction)'
 
 // ── Utility ─────────────────────────────────────────────────────────────────
 
@@ -321,7 +321,12 @@ function computeMetrics(tickets) {
       process.stdout.write(`  lessonsCodified: ${lessonsCodified} feedback_*.md files in ${CLAUDE_CONFIG_PATH}/memory/\n`)
     }
   } else {
-    process.stderr.write(`build-ticket-derived-ssot: WARNING — CLAUDE_CONFIG_PATH not found at ${CLAUDE_CONFIG_PATH}; lessonsCodified will be null\n`)
+    // CI and other clones have no claude-config checkout: keep the committed count
+    // instead of publishing an empty metric.
+    lessonsCodified = existsSync(SITE_CONTENT_PATH)
+      ? JSON.parse(readFileSync(SITE_CONTENT_PATH, 'utf-8')).metrics?.lessonsCodified?.value ?? null
+      : null
+    process.stderr.write(`build-ticket-derived-ssot: WARNING — CLAUDE_CONFIG_PATH not found at ${CLAUDE_CONFIG_PATH}; keeping lessonsCodified=${lessonsCodified}\n`)
   }
 
   // §5.4: lastUpdated

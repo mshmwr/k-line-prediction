@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { mockApis } from './_fixtures/mock-apis.ts'
+import { mockPredictor } from './_fixtures/mock-predictor.ts'
 
 /**
  * K-057 Phase 5 — GDPR Consent Gate + Activation Funnel Events.
@@ -16,6 +17,8 @@ import { mockApis } from './_fixtures/mock-apis.ts'
  * typeof window.gtag === 'undefined' — spy is defined, so calls land in
  * window.dataLayer.
  */
+
+const EMPTY_MA99 = { query_ma99_1h: [], query_ma99_1d: [], query_ma99_gap_1h: null, query_ma99_gap_1d: null }
 
 const CONSENT_KEY = 'kline-consent'
 
@@ -88,18 +91,7 @@ test.describe('AC-057-FUNNEL-EVENTS — activation events fire', () => {
     // Grant consent so banner is hidden and initGA runs (no banner obstruction).
     await page.addInitScript(grantedScript())
     await mockApis(page)
-    await page.route('/api/ma99', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          query_ma99_1h: [],
-          query_ma99_1d: [],
-          query_ma99_gap_1h: null,
-          query_ma99_gap_1d: null,
-        }),
-      })
-    )
+    await mockPredictor(page, { ma99: () => EMPTY_MA99 })
 
     await page.goto('/app?sample=ethusdt')
     await expect(page.locator('[data-testid="official-input-section"]').getByText(/ETHUSDT_1h_test\.csv \(sample\)/)).toBeVisible({ timeout: 10_000 })
@@ -115,41 +107,31 @@ test.describe('AC-057-FUNNEL-EVENTS — activation events fire', () => {
     // Grant consent so banner is hidden and initGA runs; no banner obstruction.
     await page.addInitScript(grantedScript())
     await mockApis(page)
-    await page.route('/api/ma99', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ query_ma99_1h: [], query_ma99_1d: [], query_ma99_gap_1h: null, query_ma99_gap_1d: null }),
-      })
-    )
     const statStub = {
       label: 'Day 1', price: 3000, pct: 1.0,
       occurrence_bar: 1, occurrence_window: 1, historical_time: '2024-01-02 12:00',
     }
-    await page.route('/api/predict', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          matches: [{
-            id: 'match-001', correlation: 0.9,
-            historical_ohlc: [], future_ohlc: [],
-            historical_ohlc_1d: [], future_ohlc_1d: [],
-            start_date: '2024-01-01 00:00', end_date: '2024-01-24 23:00',
-            historical_ma99: [], future_ma99: [],
-            historical_ma99_1d: [], future_ma99_1d: [],
-          }],
-          stats: {
-            highest: statStub, second_highest: statStub,
-            second_lowest: statStub, lowest: statStub,
-            win_rate: 1.0, mean_correlation: 0.9,
-            consensus_forecast_1h: [], consensus_forecast_1d: [],
-          },
-          query_ma99_1h: [], query_ma99_1d: [],
-          query_ma99_gap_1h: null, query_ma99_gap_1d: null,
-        }),
-      })
-    )
+    await mockPredictor(page, {
+      ma99: () => EMPTY_MA99,
+      predict: () => ({
+        matches: [{
+          id: 'match-001', correlation: 0.9,
+          historical_ohlc: [], future_ohlc: [],
+          historical_ohlc_1d: [], future_ohlc_1d: [],
+          start_date: '2024-01-01 00:00', end_date: '2024-01-24 23:00',
+          historical_ma99: [], future_ma99: [],
+          historical_ma99_1d: [], future_ma99_1d: [],
+        }],
+        stats: {
+          highest: statStub, second_highest: statStub,
+          second_lowest: statStub, lowest: statStub,
+          win_rate: 1.0, mean_correlation: 0.9,
+          consensus_forecast_1h: [], consensus_forecast_1d: [],
+        },
+        query_ma99_1h: [], query_ma99_1d: [],
+        query_ma99_gap_1h: null, query_ma99_gap_1d: null,
+      }),
+    })
 
     await page.goto('/app?sample=ethusdt')
     await expect(page.locator('[data-testid="official-input-section"]').getByText(/ETHUSDT_1h_test\.csv \(sample\)/)).toBeVisible({ timeout: 10_000 })

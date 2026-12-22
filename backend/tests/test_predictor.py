@@ -1,10 +1,14 @@
 # backend/tests/test_predictor.py
 import os
 import sys
+from dataclasses import replace
+
+import pytest
 
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import predictor
 from mock_data import generate_mock_history
 from models import MatchCase, OHLCBar
 from predictor import MA_WINDOW, compute_stats, find_top_matches, pearson_correlation, z_score_normalize
@@ -47,6 +51,13 @@ def test_pearson_opposite_series_returns_neg1():
     assert abs(r + 1.0) < 1e-9
 
 
+@pytest.fixture
+def ma_window_30(monkeypatch):
+    """Pin the MA-trend window to 30 days so short synthetic histories are enough
+    (the production default is DEFAULT_PARAMS.ma_trend_window_days)."""
+    monkeypatch.setattr(predictor, "params", replace(predictor.params, ma_trend_window_days=30))
+
+
 def _build_segment(start_price: float, count: int, step: float, start_index: int) -> list[dict]:
     bars = []
     price = start_price
@@ -66,7 +77,7 @@ def _build_segment(start_price: float, count: int, step: float, start_index: int
     return bars
 
 
-def test_find_top_matches_uses_history_backfill_for_short_queries():
+def test_find_top_matches_uses_history_backfill_for_short_queries(ma_window_30):
     history = _build_segment(100.0, 220, 1.0, 1)
     input_slice = history[120:150]
     input_bars = [OHLCBar(open=b['open'], high=b['high'], low=b['low'], close=b['close'], time=b['date']) for b in input_slice]
@@ -84,7 +95,7 @@ def _make_real_date_1d_bars(n: int, start: str = "2020-01-01", step: float = 1.0
     return bars
 
 
-def test_find_top_matches_filters_opposite_ma99_direction():
+def test_find_top_matches_filters_opposite_ma99_direction(ma_window_30):
     up_bars = _make_real_date_1d_bars(200, "2020-01-01", step=1.0)
     down_bars = _make_real_date_1d_bars(200, "2020-07-19", step=-1.0)
     ma_history = up_bars + down_bars
@@ -255,7 +266,7 @@ def test_get_prefix_bars_empty_time_returns_empty():
 # Task 3: find_top_matches includes historical_ma99 / future_ma99
 # ──────────────────────────────────────────────
 
-def test_find_top_matches_includes_historical_ma99():
+def test_find_top_matches_includes_historical_ma99(ma_window_30):
     """Matches 應包含 historical_ma99，長度等於 historical_ohlc 長度。"""
     history = _build_segment(100.0, 300, 0.8, 1)
     input_slice = history[150:180]
@@ -267,7 +278,7 @@ def test_find_top_matches_includes_historical_ma99():
         assert len(match.future_ma99) == len(match.future_ohlc)
 
 
-def test_find_top_matches_ma99_values_are_float_or_none():
+def test_find_top_matches_ma99_values_are_float_or_none(ma_window_30):
     """MA99 值應為 float 或 None，不得為其他型別。"""
     history = _build_segment(100.0, 300, 0.8, 1)
     input_slice = history[150:165]
@@ -444,7 +455,7 @@ def test_classify_trend_single_value_returns_0():
 # Phase 1 新增：_fetch_30d_ma_series 單元測試
 # ──────────────────────────────────────────────
 
-def test_fetch_30d_ma_series_sufficient_returns_30_points():
+def test_fetch_30d_ma_series_sufficient_returns_30_points(ma_window_30):
     history = _make_real_date_1d_bars(200)
     anchor = history[150]['date']
     result = _fetch_30d_ma_series(anchor, history)
@@ -471,13 +482,13 @@ def test_fetch_30d_ma_series_empty_inputs_return_empty():
 def test_fetch_30d_ma_series_below_floor_returns_empty():
     """
     AC-051-10 B1 boundary unit test: at exactly DEFAULT_PARAMS.ma_trend_window_days
-    + MA_WINDOW - 1 = 128 bars (one short of the post-Phase-4 floor),
+    + MA_WINDOW - 1 bars (one short of the post-Phase-4 floor),
     `_fetch_30d_ma_series` must return []. Pins the gate at predictor.py:156
     at the closest layer.
     """
     from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
-    history = _make_real_date_1d_bars(floor - 1)  # 128 bars
+    history = _make_real_date_1d_bars(floor - 1)
     result = _fetch_30d_ma_series(history[-1]['date'], history)
     assert result == [], (
         f"expected [] at {floor - 1} bars (one short of floor {floor}); got "
@@ -486,35 +497,36 @@ def test_fetch_30d_ma_series_below_floor_returns_empty():
     )
 
 
-def test_fetch_30d_ma_series_at_floor_returns_30_points():
+def test_fetch_30d_ma_series_at_floor_returns_full_window():
     """
     AC-051-10 B1 boundary unit test: at exactly DEFAULT_PARAMS.ma_trend_window_days
-    + MA_WINDOW = 129 bars, `_fetch_30d_ma_series` must return 30 floats. Pairs
+    + MA_WINDOW bars, `_fetch_30d_ma_series` must return the full window. Pairs
     with test_fetch_30d_ma_series_below_floor_returns_empty to lock both sides
     of the threshold.
     """
     from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
-    history = _make_real_date_1d_bars(floor)  # 129 bars
+    history = _make_real_date_1d_bars(floor)
     result = _fetch_30d_ma_series(history[-1]['date'], history)
-    assert len(result) == 30, (
-        f"expected 30 MA points at floor ({floor} bars); got {len(result)}. "
+    expected = DEFAULT_PARAMS.ma_trend_window_days
+    assert len(result) == expected, (
+        f"expected {expected} MA points at floor ({floor} bars); got {len(result)}. "
         "Gate at predictor.py:156 may be over-tight (using > instead of <) or "
         "DEFAULT_PARAMS.ma_trend_window_days may have drifted."
     )
     assert all(isinstance(v, float) for v in result)
 
 
-def test_fetch_30d_ma_series_above_floor_returns_30_points():
+def test_fetch_30d_ma_series_above_floor_returns_full_window():
     """
-    AC-051-10 B1 boundary unit test: at floor + 1 = 130 bars, returns 30
-    floats (a sanity check that going past the floor doesn't change shape).
+    AC-051-10 B1 boundary unit test: at floor + 1 bars, returns the full
+    window (a sanity check that going past the floor doesn't change shape).
     """
     from data_store import DEFAULT_PARAMS
     floor = DEFAULT_PARAMS.ma_trend_window_days + MA_WINDOW
-    history = _make_real_date_1d_bars(floor + 1)  # 130 bars
+    history = _make_real_date_1d_bars(floor + 1)  # one past the floor
     result = _fetch_30d_ma_series(history[-1]['date'], history)
-    assert len(result) == 30
+    assert len(result) == DEFAULT_PARAMS.ma_trend_window_days
     assert all(isinstance(v, float) for v in result)
 
 
@@ -533,8 +545,6 @@ def test_fetch_30d_ma_series_above_floor_returns_30_points():
 import json
 import math
 from pathlib import Path
-
-import pytest
 
 _FIXTURE_PATH = Path(__file__).parent / "fixtures" / "stats_contract_cases.json"
 

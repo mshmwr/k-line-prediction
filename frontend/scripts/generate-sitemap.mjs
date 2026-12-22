@@ -28,7 +28,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..', '..');
 const outPath = resolve(__dirname, '..', 'public', 'sitemap.xml');
 
-const SITE_ORIGIN = 'https://k-line-prediction-app.web.app';
+const SITE_ORIGIN = 'https://mshmwr.github.io/k-line-prediction';
 
 const ROUTES = [
   { path: '/', backing: 'frontend/src/pages/HomePage.tsx' },

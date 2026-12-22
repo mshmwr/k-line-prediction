@@ -81,6 +81,7 @@ for (const { name, selector } of LINK_TAG_SELECTORS) {
 
 // --- AC-037-MANIFEST-VALID: schema shape ------------------------------------
 
+// Icon paths are relative to the manifest so they also resolve under /<repo>/ on GitHub Pages.
 test('/manifest.json schema: name string + 192 + 512 icons', async ({ page }) => {
   const response = await page.request.get('/manifest.json')
   expect(response.status()).toBe(200)
@@ -100,12 +101,12 @@ test('/manifest.json schema: name string + 192 + 512 icons', async ({ page }) =>
   )
 
   expect(icon192).toMatchObject({
-    src: '/android-chrome-192x192.png',
+    src: 'android-chrome-192x192.png',
     sizes: '192x192',
     type: 'image/png',
   })
   expect(icon512).toMatchObject({
-    src: '/android-chrome-512x512.png',
+    src: 'android-chrome-512x512.png',
     sizes: '512x512',
     type: 'image/png',
   })
