@@ -1,23 +1,23 @@
 {
- "hit_rate_high": 0.6071428571428571,
- "hit_rate_low": 0.6785714285714286,
- "avg_mae": 736.420570534317,
- "avg_rmse": 737.9498179874042,
- "sample_size": 28,
+ "hit_rate_high": 0.5925925925925926,
+ "hit_rate_low": 0.6666666666666666,
+ "avg_mae": 748.8813199588477,
+ "avg_rmse": 750.4102121687076,
+ "sample_size": 27,
  "per_trend": {
   "up": {
-   "hit_rate_high": 0.5,
-   "hit_rate_low": 0.9166666666666666,
-   "avg_mae": 750.3046157407407,
-   "sample_size": 12
+   "hit_rate_high": 0.45454545454545453,
+   "hit_rate_low": 0.9090909090909091,
+   "avg_mae": 782.1770707070707,
+   "sample_size": 11
   },
   "down": {
    "hit_rate_high": 0.6875,
    "hit_rate_low": 0.5,
-   "avg_mae": 726.0075366294992,
+   "avg_mae": 725.9904913194445,
    "sample_size": 16
   }
  },
  "window_days": 30,
- "computed_at": "2026-12-23T09:17:47Z"
+ "computed_at": "2026-12-24T09:35:33Z"
 }
