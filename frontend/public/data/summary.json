@@ -1,8 +1,8 @@
 {
- "hit_rate_high": 0.5925925925925926,
+ "hit_rate_high": 0.6296296296296297,
  "hit_rate_low": 0.6666666666666666,
- "avg_mae": 748.8813199588477,
- "avg_rmse": 750.4102121687076,
+ "avg_mae": 726.159853909465,
+ "avg_rmse": 727.7113206670012,
  "sample_size": 27,
  "per_trend": {
   "up": {
@@ -12,12 +12,12 @@
    "sample_size": 11
   },
   "down": {
-   "hit_rate_high": 0.6875,
+   "hit_rate_high": 0.75,
    "hit_rate_low": 0.5,
-   "avg_mae": 725.9904913194445,
+   "avg_mae": 687.6480173611111,
    "sample_size": 16
   }
  },
  "window_days": 30,
- "computed_at": "2026-12-24T09:35:33Z"
+ "computed_at": "2026-12-25T09:39:23Z"
 }
