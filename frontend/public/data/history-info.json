@@ -2,13 +2,13 @@
  "1H": {
   "filename": "Binance_ETHUSDT_1h.csv",
   "earliest": "2017-08-17 04:00",
-  "latest": "2026-12-24 23:00",
-  "bar_count": 80230
+  "latest": "2026-12-25 23:00",
+  "bar_count": 80254
  },
  "1D": {
   "filename": "Binance_ETHUSDT_d.csv",
   "earliest": "2017-08-17 00:00",
-  "latest": "2026-12-24 00:00",
-  "bar_count": 3417
+  "latest": "2026-12-25 00:00",
+  "bar_count": 3418
  }
 }
