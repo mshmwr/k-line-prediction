@@ -1,0 +1,7 @@
+{
+ "ma_trend_window_days": 180,
+ "pearson_threshold": 0.657826349001031,
+ "top_k": 30,
+ "optimized_at": "2026-12-28T14:05:01Z",
+ "params_hash": "fd0e0be34eb031977f3801402cff14a2392ec087815ed6e7f36fa7c413cc87fd"
+}

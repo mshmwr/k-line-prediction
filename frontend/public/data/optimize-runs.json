@@ -1,0 +1,19 @@
+{
+ "runs": [
+  {
+   "run_id": "optimize-2026-12-28",
+   "best_score": 0.684090909090909,
+   "best_params": {
+    "ma_trend_window_days": 180,
+    "pearson_threshold": 0.657826349001031,
+    "top_k": 30
+   },
+   "iterations_run": 34,
+   "early_exit": true,
+   "data_window_days": 90,
+   "sample_size": 88,
+   "started_at": "2026-12-28T13:55:40Z",
+   "completed_at": "2026-12-28T14:05:01Z"
+  }
+ ]
+}
